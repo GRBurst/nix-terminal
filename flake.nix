@@ -40,7 +40,7 @@
     lib = nixpkgs.lib;
     style = import ./lib/style {inherit lib;};
   in
-    (flake-utils.lib.eachDefaultSystem (
+    (flake-utils.lib.eachSystem ["x86_64-linux" "aarch64-linux"] (
       system: let
         pkgs = nixpkgs.legacyPackages.${system};
         themes = import ./packages/alacritty-theme.nix {inherit pkgs lib style;};

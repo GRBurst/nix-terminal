@@ -534,12 +534,13 @@ in {
 
   # --- tmpl --- (T9.1, T9.4)
 
-  # S1 proxy, R17. Cₜ carries R17's settings; the user file has exactly
-  # R17's edits; and the template flake builds exactly Cₜ, so every check
-  # over Cₜ covers what the flake builds (including system x86_64-linux).
+  # S1 proxy, R17. Cₜ carries R17's settings and the user file has exactly
+  # R17's edits. The checked-in template targets x86_64-linux, so compare its
+  # activation derivation with Cₜ only when this check uses that same system.
   template-evaluates = let
     kit = Ct.programs.terminalKit;
     hc = templateOutputs.homeConfigurations.${templateUser.name} or null;
+    isTemplateSystem = pkgs.stdenv.hostPlatform.system == "x86_64-linux";
     problems = failures [
       [(builtins.attrNames templateUser == ["homeDirectory" "name" "stateVersion"]) "user.nix has fields ${toString (builtins.attrNames templateUser)}; R17 allows exactly homeDirectory name stateVersion"]
       [(Ct.home.username == "coder" && Ct.home.homeDirectory == "/home/coder") "user defaults are ${Ct.home.username} ${Ct.home.homeDirectory}, expected coder /home/coder"]
@@ -554,7 +555,7 @@ in {
       [(kit.git.name == null && kit.git.email == null && kit.git.signingKey == null) "a git identity is set (D22)"]
       [templateFlakePresent "templates/coder/flake.nix does not exist"]
       [(templateFlakePresent && hc != null) "the template flake has no homeConfigurations.${templateUser.name}"]
-      [(templateFlakePresent && hc != null && hc.activationPackage.drvPath == Ct.home.activationPackage.drvPath) "the template flake's homeConfigurations.${templateUser.name} is not Ct"]
+      [(!isTemplateSystem || (templateFlakePresent && hc != null && hc.activationPackage.drvPath == Ct.home.activationPackage.drvPath)) "the template flake's homeConfigurations.${templateUser.name} is not Ct"]
     ];
   in
     mkCheck "template-evaluates" (problems == []) "template-evaluates: ${pkgs.lib.concatStringsSep "; " problems}";
@@ -585,21 +586,36 @@ in {
     o = self.outputs;
     names = s: builtins.attrNames (o.${s} or {});
     groups = ["checks" "formatter" "homeModules" "lib" "packages" "templates"];
+    systems = ["aarch64-linux" "x86_64-linux"];
     themes = ["alacritty-theme-enfocado-dark" "alacritty-theme-enfocado-light"];
-    pkgsOut = o.packages.x86_64-linux or {};
-    notMit = lib.filter (n: (pkgsOut.${n}.meta.license.spdxId or null) != "MIT") (lib.intersectLists themes (builtins.attrNames pkgsOut));
+    expectedPackageNames = themes ++ ["default"];
+    systemProblems = lib.concatMap (system: let
+      pkgsOut = o.packages.${system} or {};
+      packageNames = builtins.attrNames pkgsOut;
+      themeNames = lib.intersectLists themes packageNames;
+      notMit = lib.filter (name: (pkgsOut.${name}.meta.license.spdxId or null) != "MIT") themeNames;
+      formatter = o.formatter.${system} or null;
+      expectedFormatter = self.inputs.nixpkgs.legacyPackages.${system}.alejandra;
+    in
+      failures [
+        [(packageNames == expectedPackageNames) "packages.${system}: ${toString packageNames}, expected ${toString expectedPackageNames}"]
+        [(notMit == []) "packages.${system} without MIT licence metadata: ${toString notMit}"]
+        [(formatter != null && (formatter.outPath or null) == expectedFormatter.outPath) "formatter.${system} is not Alejandra from nixpkgs.${system}"]
+      ])
+    systems;
     licence = builtins.readFile "${self}/LICENSE";
-    problems = failures [
-      [(builtins.attrNames o == groups) "output groups are ${toString (builtins.attrNames o)}, expected ${toString groups}"]
-      [(names "homeModules" == ["default"]) "homeModules: ${toString (names "homeModules")}, expected default"]
-      [(names "lib" == ["style"]) "lib: ${toString (names "lib")}, expected style"]
-      [(names "templates" == ["coder"]) "templates: ${toString (names "templates")}, expected coder"]
-      [(names "packages" == ["x86_64-linux"] && builtins.attrNames pkgsOut == themes) "packages: ${toString (names "packages")} / ${toString (builtins.attrNames pkgsOut)}, expected x86_64-linux / ${toString themes}"]
-      [(notMit == []) "packages without MIT licence metadata: ${toString notMit}"]
-      [(names "checks" == ["x86_64-linux"]) "checks systems: ${toString (names "checks")}"]
-      [(names "formatter" == ["x86_64-linux"] && (o.formatter.x86_64-linux.outPath or null) == pkgs.alejandra.outPath) "formatter.x86_64-linux is not Alejandra"]
-      [(lib.hasPrefix "MIT License\n" licence && lib.hasInfix "Copyright (c) 2026 GRBurst\n" licence) "LICENSE is not the MIT licence of D20"]
-    ];
+    problems =
+      failures [
+        [(builtins.attrNames o == groups) "output groups are ${toString (builtins.attrNames o)}, expected ${toString groups}"]
+        [(names "homeModules" == ["default"]) "homeModules: ${toString (names "homeModules")}, expected default"]
+        [(names "lib" == ["style"]) "lib: ${toString (names "lib")}, expected style"]
+        [(names "templates" == ["coder"]) "templates: ${toString (names "templates")}, expected coder"]
+        [(names "packages" == systems) "packages systems: ${toString (names "packages")}, expected ${toString systems}"]
+        [(names "checks" == systems) "checks systems: ${toString (names "checks")}, expected ${toString systems}"]
+        [(names "formatter" == systems) "formatter systems: ${toString (names "formatter")}, expected ${toString systems}"]
+        [(lib.hasPrefix "MIT License\n" licence && lib.hasInfix "Copyright (c) 2026 GRBurst\n" licence) "LICENSE is not the MIT licence of D20"]
+      ]
+      ++ systemProblems;
   in
     mkCheck "outputs-shape" (problems == []) "outputs-shape: ${lib.concatStringsSep "; " problems}";
 

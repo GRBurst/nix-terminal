@@ -13,9 +13,9 @@ module.
 | `homeModules.default` | the kit, options under `programs.terminalKit` |
 | `templates.coder` | a Home Manager flake for a Coder workspace |
 | `lib.style` | the enfocado palettes and their renderers (pure, `{lib}` only) |
-| `packages.x86_64-linux.alacritty-theme-enfocado-{light,dark}` | alacritty themes without store paths |
-| `checks.x86_64-linux.*` | the checks behind `nix flake check` |
-| `formatter.x86_64-linux` | Alejandra |
+| `packages.{aarch64-linux,x86_64-linux}.*` | `default` (dark) and both store-path-free alacritty themes |
+| `checks.{aarch64-linux,x86_64-linux}.*` | the checks behind `nix flake check` |
+| `formatter.{aarch64-linux,x86_64-linux}` | Alejandra |
 
 ## Checking a workspace before setup
 

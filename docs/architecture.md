@@ -117,9 +117,9 @@ leaf is missing from it or a row names something that is not a leaf option.
   then sends `SIGUSR1` to the user's Neovim processes; any other argument
   exits 64. After `auto`, running instances keep their current mode; new
   ones follow the terminal.
-- `packages.x86_64-linux.alacritty-theme-enfocado-{light,dark}` render the
-  same palettes with `allowedReferences = []`, for a terminal on a machine
-  without Nix.
+- `packages.{aarch64-linux,x86_64-linux}.alacritty-theme-enfocado-{light,dark}`
+  render the same palettes with `allowedReferences = []`, for a terminal on a
+  machine without Nix.
 
 ## Clipboard
 
@@ -155,9 +155,11 @@ silently.
 revisions the checks ran against; it exposes that `home-manager` CLI as
 `packages.x86_64-linux.home-manager` for the first switch. `user.nix` holds
 the only edits (user name, home directory, state version). `Ct` in the
-checks is built from the same `user.nix` and `home.nix`, and
-`template-evaluates` asserts that the template flake's activation package is
-`Ct`'s, so every check over `Ct` covers what a workspace builds.
+checks is built from the same `user.nix` and `home.nix` for the check's system.
+The checked-in template remains fixed to x86_64-linux, so `template-evaluates`
+compares activation-package identity with `Ct` only on x86_64-linux; on the
+other system it validates the configuration without comparing derivations
+built for different platforms.
 
 ## The existing-flake example
 
