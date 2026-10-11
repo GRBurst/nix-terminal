@@ -7,6 +7,7 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    flake-utils.url = "github:numtide/flake-utils";
     nvf = {
       url = "github:NotAShelf/nvf";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -32,43 +33,57 @@
     self,
     nixpkgs,
     home-manager,
+    flake-utils,
     ...
   }: let
-    system = "x86_64-linux";
+    # Top-level lib and style shared across both system-dependent and independent outputs
     lib = nixpkgs.lib;
-    pkgs = nixpkgs.legacyPackages.${system};
     style = import ./lib/style {inherit lib;};
-  in {
-    lib.style = style;
+  in
+    (flake-utils.lib.eachDefaultSystem (
+      system: let
+        pkgs = nixpkgs.legacyPackages.${system};
+        themes = import ./packages/alacritty-theme.nix {inherit pkgs lib style;};
+      in {
+        # System-dependent outputs (flake-utils handles .${system} automatically)
+        packages =
+          themes
+          // {
+            default = themes.alacritty-theme-enfocado-dark;
+          };
 
-    packages.${system} = import ./packages/alacritty-theme.nix {inherit pkgs lib style;};
+        checks = import ./checks {inherit pkgs lib self inputs home-manager;};
 
-    homeModules.default = {
-      # A stable key deduplicates the kit itself; nvf and nix-index-database
-      # are imported here exactly once (PD3).
-      key = "nix-terminal#terminal-kit";
-      imports = [
-        inputs.nvf.homeManagerModules.default
-        inputs.nix-index-database.homeModules.nix-index
-        (import ./modules/terminal-kit {inherit inputs style;})
-      ];
+        formatter = pkgs.alejandra;
+      }
+    ))
+    // {
+      # System-independent outputs
+      lib.style = style;
+
+      homeModules.default = {
+        # A stable key deduplicates the kit itself; nvf and nix-index-database
+        # are imported here exactly once (PD3).
+        key = "nix-terminal#terminal-kit";
+        imports = [
+          inputs.nvf.homeManagerModules.default
+          inputs.nix-index-database.homeModules.nix-index
+          (import ./modules/terminal-kit {inherit inputs style;})
+        ];
+      };
+
+      # --- tmpl ---
+      templates.coder = {
+        path = ./templates/coder;
+        description = "Terminal kit for a Coder workspace (sourced shell integration, OSC 52)";
+        welcomeText = ''
+          # nix-terminal: Coder workspace template
+          1. Edit `user.nix` (user name, home directory, stateVersion) if the defaults do not fit.
+          2. Switch: `nix run .#home-manager -- switch --flake .`
+          3. Append the one-time snippet (see the README of github:GRBurst/nix-terminal)
+          to `~/.zshrc` and `~/.bashrc`.
+        '';
+      };
+      # --- end tmpl ---
     };
-
-    # --- tmpl ---
-    templates.coder = {
-      path = ./templates/coder;
-      description = "Terminal kit for a Coder workspace (sourced shell integration, OSC 52)";
-      welcomeText = ''
-        # nix-terminal: Coder workspace template
-        1. Edit `user.nix` (user name, home directory, stateVersion) if the defaults do not fit.
-        2. Switch: `nix run .#home-manager -- switch --flake .`
-        3. Append the one-time snippet (see the README of github:GRBurst/nix-terminal)
-           to `~/.zshrc` and `~/.bashrc`.
-      '';
-    };
-    # --- end tmpl ---
-
-    checks.${system} = import ./checks {inherit pkgs lib self inputs home-manager;};
-    formatter.${system} = pkgs.alejandra;
-  };
 }
