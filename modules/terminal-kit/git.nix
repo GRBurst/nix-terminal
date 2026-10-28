@@ -15,7 +15,7 @@
   # arguments. `$(git config init.defaultBranch)` keeps them working in repos
   # whose default branch is not `main`.
   defaultBranch = "$(git config init.defaultBranch)";
-  resignExec = "git rebase --exec 'git commit --amend --no-edit -n -S --author=\"$(git config user.name) <$(git config user.email)>\"'";
+  resignExec = "git rebase --exec 'GIT_COMMITTER_DATE=\"$(git log -1 --format=%cD)\" git commit --amend --no-edit -n -S --author=\"$(git config user.name) <$(git config user.email)>\"'";
   latestFormat = "%(HEAD) %(color:yellow)%(refname:short)%(color:reset) - %(color:red)%(objectname:short)%(color:reset) - %(contents:subject) - %(authorname) (%(color:green)%(committerdate:relative)%(color:reset))";
 in {
   config = lib.mkIf (config.programs.terminalKit.enable && cfg.enable) (lib.mkMerge [
