@@ -20,6 +20,36 @@
       zle -N $w _tk-$w
     done
   '';
+  # zsh.commandBell: hook functions, not precmd/preexec, since the cursor
+  # block below redefines preexec. Each precmd resets the state, so a prompt
+  # without a command (start-up, empty Enter) never rings, and one command
+  # rings once. The ignore list is matched against the first word of both
+  # the typed ($1) and the alias-expanded ($3) command line.
+  bell = cfg.zsh.commandBell;
+  commandBell = ''
+    # Bell (window urgent) after a command that ran at least ${toString bell.minSeconds} s (zsh.commandBell).
+    zmodload zsh/datetime
+    autoload -Uz add-zsh-hook
+    typeset -ga _tk_bell_ignore=(${lib.escapeShellArgs bell.ignore})
+    typeset -g _tk_bell_start= _tk_bell_cmd= _tk_bell_exp=
+    _tk_bell_preexec() { _tk_bell_start=$EPOCHSECONDS _tk_bell_cmd=$1 _tk_bell_exp=$3; }
+    _tk_bell_precmd() {
+      local rc=$? start=$_tk_bell_start c
+      local -a cmds=("$_tk_bell_cmd" "$_tk_bell_exp") w
+      _tk_bell_start= _tk_bell_cmd= _tk_bell_exp=
+      [[ -t 1 ]] || return
+      [[ -n $start ]] && (( EPOCHSECONDS - start >= ${toString bell.minSeconds} )) || return
+      (( rc == 130 || rc == 148 )) && return # Ctrl-C, ^Z: the user is there
+      for c in $cmds; do
+        w=(''${(z)c})
+        while [[ $w[1] == (sudo|env|*=*) ]]; do shift w; done
+        [[ -n $w[1] ]] && (( ''${_tk_bell_ignore[(Ie)''${w[1]:t}]} )) && return
+      done
+      echo -en "\007"
+    }
+    add-zsh-hook preexec _tk_bell_preexec
+    add-zsh-hook precmd _tk_bell_precmd
+  '';
 in {
   config = lib.mkIf (cfg.enable && cfg.zsh.enable) {
     programs.zsh = {
@@ -190,7 +220,6 @@ in {
           # zsh with pwd in window title
           function precmd {
               [[ -t 1 ]] || return
-              echo -en "\007" # after every command, set the window to urgent, by ringing the bell
               term=$(echo $TERM | ${grep} -Eo '^[^-]+')
               print -Pn "\e]0;$term - zsh %~\a"
           }
@@ -433,6 +462,7 @@ in {
           }
         ''
         + lib.optionalString (cfg.clipboard == "osc52") ("\n" + osc52Widget)
+        + lib.optionalString (bell.minSeconds != null) ("\n" + commandBell)
         + lib.optionalString (cfg.zsh.extraInit != "") ("\n" + cfg.zsh.extraInit);
 
       # zsh-system-clipboard talks to the X11/Wayland clipboard: only with

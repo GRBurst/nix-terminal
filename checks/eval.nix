@@ -474,6 +474,41 @@ in {
   in
     mkCheck "zsh-hooks" (problems == []) "zsh-hooks: ${lib.concatStringsSep "; " problems}";
 
+  # κ.zsh.commandBell: precmd no longer rings after every command; one
+  # guarded BEL line in the add-zsh-hook functions, with the threshold and
+  # the ignore list from the options; minSeconds = null leaves no bell code.
+  zsh-command-bell = let
+    init = b:
+      (tk.mkHome [
+        {
+          home = {
+            username = "tester";
+            homeDirectory = "/home/tester";
+            stateVersion = "26.05";
+          };
+          programs.terminalKit = {
+            enable = true;
+            zsh.commandBell = b;
+          };
+        }
+      ]).config.programs.zsh.initContent;
+    ls = t: map lib.trim (lib.splitString "\n" t);
+    bels = t: lib.length (lib.filter (lib.hasInfix "\\007") (ls t));
+    d = Co.programs.zsh.initContent;
+    off = init {minSeconds = null;};
+    every = init {
+      minSeconds = 0;
+      ignore = ["foo"];
+    };
+    problems =
+      lib.optional (lib.elem ''echo -en "\007" # after every command, set the window to urgent, by ringing the bell'' (ls d)) "Co: precmd still rings"
+      ++ lib.optional (bels d != 1) "Co: ${toString (bels d)} BEL lines, want 1"
+      ++ lib.optional (!lib.all (s: lib.hasInfix s d) [">= 180 ))" "_tk_bell_ignore=(nvim " " claude " " watch v vb fiv fivl)" "add-zsh-hook preexec _tk_bell_preexec" "add-zsh-hook precmd _tk_bell_precmd"]) "Co: default hook incomplete"
+      ++ lib.optional (bels off != 0 || lib.hasInfix "_tk_bell" off) "minSeconds = null: bell code present"
+      ++ lib.optional (!(lib.hasInfix ">= 0 ))" every && lib.hasInfix "_tk_bell_ignore=(${lib.escapeShellArgs ["foo"]})" every)) "0/[foo] not applied";
+  in
+    mkCheck "zsh-command-bell" (problems == []) "zsh-command-bell: ${lib.concatStringsSep "; " problems}";
+
   # T4.7, F17, R5. Terminal-only output in Cₒ's initContent (cursor-shape
   # and title escapes, the bell, tput) runs only with a terminal on
   # stdout: every such line lies inside an `if [[ -t 1 ]]; then … fi`

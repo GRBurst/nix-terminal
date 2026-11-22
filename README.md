@@ -252,6 +252,8 @@ keeps this table and the option tree in step.
 | `zsh.extraAliases` | `{}` | merged into the zsh aliases |
 | `zsh.extraInit` | `""` | appended to the zsh init, after the kit's own |
 | `zsh.historyPath` | `<XDG state home>/zsh/history` | the history file |
+| `zsh.commandBell.minSeconds` | `180` | bell (window urgent) after an interactive command that ran at least this long; `0` every command, `null` never |
+| `zsh.commandBell.ignore` | `["nvim" "vim" … "claude" … "fivl"]` | commands that never ring: first word typed or alias-expanded (after `sudo`, `env`, `VAR=x`), basename; setting it replaces the default |
 | `bash.enable` | `true` | bash |
 | `bash.extraAliases` | `{}` | the bash aliases |
 | `nvf.enable` | `true` | Neovim through nvf, with the Nix language server `nil` |

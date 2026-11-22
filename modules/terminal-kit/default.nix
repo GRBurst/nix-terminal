@@ -94,6 +94,35 @@ in {
         defaultText = lib.literalExpression ''"''${config.xdg.stateHome}/zsh/history"'';
         description = "The zsh history file.";
       };
+      commandBell = {
+        minSeconds = mkOption {
+          type = types.nullOr types.ints.unsigned;
+          default = 180;
+          description = ''
+            Ring the bell (window urgent) after a command that ran at least
+            this many seconds; 0 rings after every command, null adds no bell
+            code. Only an interactive zsh with a terminal on stdout rings (an
+            agent driving such a zsh in a tmux pane too); non-interactive
+            shells (scripts, agents' tool shells) never do. Ctrl-C and ^Z
+            (status 130, 148) do not ring; `fg` restarts the timer.
+          '';
+        };
+        ignore = mkOption {
+          type = types.listOf types.str;
+          default =
+            ["nvim" "vim" "vi" "less" "man" "ssh" "tmux" "pi" "claude" "top" "htop" "watch"]
+            # The kit's own fzf/nvim alias and functions: their expansion does
+            # not start with the program.
+            ++ ["v" "vb" "fiv" "fivl"];
+          description = ''
+            Commands that never ring: the basename of the first word, typed or
+            alias-expanded, after leading `sudo`, `env` and `VAR=x` words.
+            Wrappers such as `command vim`, `time vim` or `sudo -u x vim` still
+            ring. Setting this replaces the default; to extend it, use
+            `options.programs.terminalKit.zsh.commandBell.ignore.default ++ ["mycmd"]`.
+          '';
+        };
+      };
     };
 
     bash = {

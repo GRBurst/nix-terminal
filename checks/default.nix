@@ -47,6 +47,7 @@ in
       })
       sourced-shell-smoke
       zsh-osc52-encode
+      zsh-command-bell-pty
       ;
     snippet-check = import ./snippet-check.nix {
       inherit pkgs lib;

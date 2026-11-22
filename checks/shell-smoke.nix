@@ -167,4 +167,32 @@ in {
       [ "$got" = "user:_tk-$w" ] || fail "widget $w is '$got', want 'user:_tk-$w'"
     done
   '';
+
+  # κ.zsh.commandBell (Cₜ default: 180 s). On a pty (`script`), the
+  # hook functions ring once after a long command, not after a short or
+  # ignored one (typed or alias-expanded first word), not on Ctrl-C/^Z,
+  # not without a preexec, and not without a terminal on stdout. Under
+  # `zsh -ic` the title precmd/preexec never run, so every BEL is the
+  # bell's. No `script -e`: hook return codes other than 0 are expected.
+  zsh-command-bell-pty = inFakeHome "zsh-command-bell-pty" ''
+    bels() {
+      printf '%s\n' "$1" >"$TMPDIR/case.zsh"
+      script -qc "zsh -ic 'source $TMPDIR/case.zsh'" /dev/null </dev/null 2>/dev/null | tr -cd '\a' | wc -c
+    }
+    expect() { got=$(bels "$2"); [ "$got" -eq "$1" ] || fail "$1 BEL wanted, got $got: $2"; }
+    long='_tk_bell_start=$((EPOCHSECONDS - 180))'
+    expect 0 ':' # baseline: start-up rings nothing
+    expect 1 "_tk_bell_preexec make; $long; _tk_bell_precmd"
+    expect 0 '_tk_bell_preexec make; _tk_bell_start=$((EPOCHSECONDS - 120)); _tk_bell_precmd'
+    expect 1 "_tk_bell_preexec make; $long; _tk_bell_precmd; _tk_bell_precmd" # reset: once
+    expect 0 '_tk_bell_precmd' # shell start, empty Enter
+    expect 0 "_tk_bell_preexec 'nvim x'; $long; _tk_bell_precmd"
+    expect 0 "_tk_bell_preexec 'sudo FOO=1 /usr/bin/vim x'; $long; _tk_bell_precmd"
+    expect 1 "_tk_bell_preexec 'sudo make'; $long; _tk_bell_precmd"
+    expect 0 "_tk_bell_preexec 'e x' 'nvim x' 'nvim x'; $long; _tk_bell_precmd" # alias-expanded
+    expect 0 "_tk_bell_preexec make; $long; (exit 130); _tk_bell_precmd" # Ctrl-C
+    expect 0 "_tk_bell_preexec make; $long; (exit 148); _tk_bell_precmd" # ^Z
+    expect 1 "_tk_bell_preexec make; $long; (exit 1); _tk_bell_precmd"
+    expect 0 "_tk_bell_preexec make; $long; _tk_bell_precmd | cat" # no tty on stdout
+  '';
 }
