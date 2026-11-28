@@ -66,7 +66,7 @@
         # are imported here exactly once (PD3).
         key = "nix-terminal#terminal-kit";
         imports = [
-          inputs.nvf.homeManagerModules.default
+          inputs.nvf.homeModules.default
           inputs.nix-index-database.homeModules.nix-index
           (import ./modules/terminal-kit {inherit inputs style;})
         ];
